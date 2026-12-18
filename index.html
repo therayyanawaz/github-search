@@ -89,49 +89,45 @@
         const repositoriesInput = document.getElementById('repositories');
         const followersInput = document.getElementById('followers');
 
+        function readMinimum(value) {
+            const decimal = value.trim();
+            const number = Number(decimal);
+            return /^[0-9]+$/.test(decimal) && Number.isSafeInteger(number) && number >= 1 ? number : null;
+        }
+
         // Function to search users by location, repositories, and followers
         function searchUsers() {
-            const location = locationInput.value.trim();
-            const repositories = repositoriesInput.value.trim();
-            const followers = followersInput.value.trim();
+            const rawLocation = locationInput.value;
+            const location = rawLocation.trim();
+            const repositories = readMinimum(repositoriesInput.value);
+            const followers = readMinimum(followersInput.value);
+            let locationError = '';
 
-            // Validate inputs
-            if (location === "") {
-                displayErrorMessage("location", "Location is required");
-                return;
-            } else {
-                clearErrorMessage("location");
+            if (!location) {
+                locationError = 'Location is required';
+            } else if (/["\\\u0000-\u001f\u007f-\u009f]/.test(rawLocation)) {
+                locationError = 'Use a location without double quotes, backslashes, or control characters';
             }
 
-            if (repositories === "") {
-                displayErrorMessage("repositories", "Minimum repositories is required");
-                return;
-            } else {
-                clearErrorMessage("repositories");
+            const errors = {
+                location: locationError,
+                repositories: repositories === null ? 'Enter a positive whole number of repositories' : '',
+                followers: followers === null ? 'Enter a positive whole number of followers' : '',
+            };
+            for (const [field, message] of Object.entries(errors)) {
+                document.getElementById(field + '-error').textContent = message;
             }
+            if (Object.values(errors).some(Boolean)) return;
 
-            if (followers === "") {
-                displayErrorMessage("followers", "Minimum followers is required");
-                return;
-            } else {
-                clearErrorMessage("followers");
-            }
+            const url = new URL('https://api.github.com/search/users');
+            url.search = new URLSearchParams({
+                q: 'location:"' + location + '" repos:>=' + repositories + ' followers:>=' + followers,
+                sort: 'followers',
+                order: 'desc',
+                per_page: '30',
+            }).toString();
 
-            const url = `https://api.github.com/search/users?q=location:${location}+repos:>${repositories}+followers:>${followers}&sort=followers&order=desc&per_page=30`;
-
-            fetchUsers(url);
-        }
-
-        // Function to display error message for a specific input field
-        function displayErrorMessage(inputId, message) {
-            const errorElement = document.getElementById(`${inputId}-error`);
-            errorElement.textContent = message;
-        }
-
-        // Function to clear error message for a specific input field
-        function clearErrorMessage(inputId) {
-            const errorElement = document.getElementById(`${inputId}-error`);
-            errorElement.textContent = "";
+            fetchUsers(url.toString());
         }
 
         // Function to fetch users
